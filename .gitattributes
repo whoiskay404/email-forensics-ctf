@@ -9,8 +9,11 @@
 *.json text eol=lf
 
 # Test fixtures must stay byte-identical everywhere. RFC 5322 messages use CRLF
-# and the analysers count bytes, so Git must not rewrite a single one.
-*.eml -text
+# and the analysers count bytes, so Git must not rewrite a single one. The
+# ``-text`` unsets ``text`` inherited from the rule above, and the explicit
+# ``-eol`` clears any inherited eol attribute, so no contributor's global
+# core.autocrlf can touch these files.
+*.eml -text -eol
 
 # Binary attachment fixtures are generated, but keep them safe if ever added.
 *.png binary

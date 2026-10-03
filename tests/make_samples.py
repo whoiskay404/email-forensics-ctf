@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import sys
+import email.policy
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -24,6 +25,12 @@ from tests.make_fixtures import (
 
 HERE = Path(__file__).resolve().parent
 SAMPLES = HERE / "samples"
+
+# RFC 5322 separates headers and body lines with CRLF. as_bytes() defaults to
+# compat32, which emits bare LF, so the bytes depended on nothing at all and yet
+# clashed with the CRLF a core.autocrlf=true checkout produced. Pinning the
+# policy makes the file RFC-correct and identical on every machine.
+_SMTP = email.policy.SMTP
 
 
 def pin_boundaries(msg: EmailMessage, tag: str) -> EmailMessage:
@@ -140,7 +147,7 @@ collector@evil.test. Ref {flag{HTML_HIDDEN_NOTE_3b81}}</div>
         make_wrapper_zip(),
         maintype="application", subtype="zip", filename="archive.zip")
 
-    return pin_boundaries(msg, "mal").as_bytes()
+    return pin_boundaries(msg, "mal").as_bytes(policy=_SMTP)
 
 
 def build_benign() -> bytes:
@@ -182,7 +189,7 @@ def build_benign() -> bytes:
         "-- Northwind Analytics\n"
     )
     msg.add_alternative(html, subtype="html")
-    return pin_boundaries(msg, "ben").as_bytes()
+    return pin_boundaries(msg, "ben").as_bytes(policy=_SMTP)
 
 
 def main() -> None:
