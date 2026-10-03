@@ -18,13 +18,12 @@ Received-SPF: pass (paypa1-secure-login.test: domain of
 Authentication-Results: mx.evil.test; spf=fail
  smtp.mailfrom=billing@paypa1-secure-login.test; dkim=none; dmarc=fail
  header.from=paypa1-secure-login.test
-Content-Type: multipart/mixed; boundary="===============0034246028062942072=="
+Content-Type: multipart/mixed; boundary="=_mal_01_phishforensics_fixed="
 
---===============0034246028062942072==
-Content-Type: multipart/alternative;
- boundary="===============8354624171759472292=="
+--=_mal_01_phishforensics_fixed=
+Content-Type: multipart/alternative; boundary="=_mal_02_phishforensics_fixed="
 
---===============8354624171759472292==
+--=_mal_02_phishforensics_fixed=
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: 7bit
 
@@ -35,7 +34,7 @@ Confirm your account within 24 hours: https://paypa1-secure-login.test/verify
 
 PayPal Billing
 
---===============8354624171759472292==
+--=_mal_02_phishforensics_fixed=
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
@@ -63,9 +62,9 @@ collector@evil.test. Ref {flag{HTML_HIDDEN_NOTE_3b81}}</div>
 50LndyaXRlKHUpOw=3D=3D"));</script>
 </body></html>
 
---===============8354624171759472292==--
+--=_mal_02_phishforensics_fixed=--
 
---===============0034246028062942072==
+--=_mal_01_phishforensics_fixed=
 Content-Type: application/octet-stream
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="Invoice.docx.exe"
@@ -100,7 +99,7 @@ kJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ
 kJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAZmxhZ3tQRV9TQU1QTEVfOWQ0MX0=
 
---===============0034246028062942072==
+--=_mal_01_phishforensics_fixed=
 Content-Type: application/octet-stream
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="OpenInvoice.lnk"
@@ -115,7 +114,7 @@ AFMAeQBzAHQAZQBtADMAMgBcAFcAaQBuAGQAbwB3AHMAUABvAHcAZQByAFMAaABlAGwAbABcAHYA
 MQAuADAAXABwAG8AdwBlAHIAcwBoAGUAbABsAC4AZQB4AGUAHAAtAG4AbwBwACAALQB3ACAAaABp
 AGQAZABlAG4AIAAtAGUAbgBjACAAUwBRAEIARgBBAEYAZwBBAA==
 
---===============0034246028062942072==
+--=_mal_01_phishforensics_fixed=
 Content-Type: application/pdf
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="statement.pdf"
@@ -139,18 +138,18 @@ IAowMDAwMDAwNTE5IDAwMDAwIG4gCnRyYWlsZXI8PC9TaXplIDgvUm9vdCAxIDAgUi9JbmZvIDQg
 MCBSPj4Kc3RhcnR4cmVmCjY1MQolJUVPRgoKJSBoaWRkZW4gcGF5bG9hZDogZmxhZ3tQREZfQVBQ
 RU5ERURfQUZURVJfRU9GXzU1MWF9Cg==
 
---===============0034246028062942072==
+--=_mal_01_phishforensics_fixed=
 Content-Type: application/zip
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="archive.zip"
 MIME-Version: 1.0
 
-UEsDBBQAAAAIADlgQ13x+mAveAAAAAAGAAAJAAAAc2V0dXAuZXhl841iIBs0ALFvlEJaYnYq2WYE
+UEsDBBQAAAAIAMUaLlzx+mAveAAAAAAGAAAJAAAAc2V0dXAuZXhl841iIBs0ALFvlEJaYnYq2WYE
 uDIw+DAygpjxMLEHDEyM3Ix8DAxMSAoFkDCDA4QGyrNApWE0gwKCwwRSB1IowIBEwyk4x4Fs15MP
-9EpSK0pADCYGuF8QnoAABQaGBDo7axSMMJCdWpSXmmNspJeSk8MwYRSMNAAAUEsDBBQAAAAIADlg
-Q12X3DRcHgAAABwAAAAHAAAAcnVuLmJhdHNITc7IV8hPS+PlKi5JLCpRKE4tKS3QS61I5eUCAFBL
-AQIUABQAAAAIADlgQ13x+mAveAAAAAAGAAAJAAAAAAAAAAAAAACAAQAAAABzZXR1cC5leGVQSwEC
-FAAUAAAACAA5YENdl9w0XB4AAAAcAAAABwAAAAAAAAAAAAAAgAGfAAAAcnVuLmJhdFBLBQYAAAAA
+9EpSK0pADCYGuF8QnoAABQaGBDo7axSMMJCdWpSXmmNspJeSk8MwYRSMNAAAUEsDBBQAAAAIAMUa
+LlyX3DRcHgAAABwAAAAHAAAAcnVuLmJhdHNITc7IV8hPS+PlKi5JLCpRKE4tKS3QS61I5eUCAFBL
+AQIUABQAAAAIAMUaLlzx+mAveAAAAAAGAAAJAAAAAAAAAAAAAACAAQAAAABzZXR1cC5leGVQSwEC
+FAAUAAAACADFGi5cl9w0XB4AAAAcAAAABwAAAAAAAAAAAAAAgAGfAAAAcnVuLmJhdFBLBQYAAAAA
 AgACAGwAAADiAAAAAAA=
 
---===============0034246028062942072==--
+--=_mal_01_phishforensics_fixed=--

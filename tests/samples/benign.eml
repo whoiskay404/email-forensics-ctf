@@ -13,10 +13,9 @@ Authentication-Results: mx.northwind-analytics.example; spf=pass
  smtp.mailfrom=no-reply@northwind-analytics.example; dkim=pass
  header.d=northwind-analytics.example; dmarc=pass
  header.from=northwind-analytics.example
-Content-Type: multipart/alternative;
- boundary="===============9103675641041959144=="
+Content-Type: multipart/alternative; boundary="=_ben_01_phishforensics_fixed="
 
---===============9103675641041959144==
+--=_ben_01_phishforensics_fixed=
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: 7bit
 
@@ -28,7 +27,7 @@ View the full breakdown: https://northwind-analytics.example/usage/january
 
 -- Northwind Analytics
 
---===============9103675641041959144==
+--=_ben_01_phishforensics_fixed=
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
@@ -47,4 +46,4 @@ l breakdown</a></p>
 ytics.example/legal/privacy">Privacy</a></p>
 </body></html>
 
---===============9103675641041959144==--
+--=_ben_01_phishforensics_fixed=--

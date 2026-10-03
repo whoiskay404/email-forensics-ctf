@@ -26,6 +26,28 @@ HERE = Path(__file__).resolve().parent
 SAMPLES = HERE / "samples"
 
 
+def pin_boundaries(msg: EmailMessage, tag: str) -> EmailMessage:
+    """Replace the random multipart boundaries with fixed ones.
+
+    ``set_content`` and ``add_alternative`` pick their boundary from
+    ``email.generator._make_boundary``, which calls ``random.randrange``. Left
+    alone, every run rewrites both samples with a fresh boundary, so the working
+    tree is permanently dirty after ``run_tests.py`` and a diff of the fixtures
+    is pure noise. Pinning them also makes the samples byte-reproducible, which
+    matters for a forensics tool where the same input must yield the same bytes.
+
+    The boundary must differ between the alternative and mixed containers, and
+    stay inside the 70-character limit RFC 2046 sets, or a body line could
+    collide with it.
+    """
+    seen = 0
+    for part in msg.walk():
+        if part.get_content_maintype() == "multipart":
+            seen += 1
+            part.set_boundary(f"=_{tag}_{seen:02d}_phishforensics_fixed=")
+    return msg
+
+
 def build_malicious() -> bytes:
     msg = EmailMessage()
     msg["Date"] = "Wed, 14 Jan 2026 03:22:11 +0000"
@@ -118,7 +140,7 @@ collector@evil.test. Ref {flag{HTML_HIDDEN_NOTE_3b81}}</div>
         make_wrapper_zip(),
         maintype="application", subtype="zip", filename="archive.zip")
 
-    return msg.as_bytes()
+    return pin_boundaries(msg, "mal").as_bytes()
 
 
 def build_benign() -> bytes:
@@ -160,7 +182,7 @@ def build_benign() -> bytes:
         "-- Northwind Analytics\n"
     )
     msg.add_alternative(html, subtype="html")
-    return msg.as_bytes()
+    return pin_boundaries(msg, "ben").as_bytes()
 
 
 def main() -> None:
