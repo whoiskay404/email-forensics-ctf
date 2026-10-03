@@ -1,0 +1,50 @@
+Date: Thu, 15 Jan 2026 09:05:00 +0000
+From: Northwind Analytics <no-reply@northwind-analytics.example>
+To: victim@example.com
+Subject: Your January usage summary
+Message-ID: <20260115090500.4411@northwind-analytics.example>
+Reply-To: support@northwind-analytics.example
+MIME-Version: 1.0
+Received: from mail.northwind-analytics.example
+ (mail.northwind-analytics.example [192.0.2.31])	by mx.receiving-host.example
+ with ESMTP id 7c1d22	for <victim@example.com>; Thu, 15 Jan 2026 09:05:00
+ +0000
+Authentication-Results: mx.northwind-analytics.example; spf=pass
+ smtp.mailfrom=no-reply@northwind-analytics.example; dkim=pass
+ header.d=northwind-analytics.example; dmarc=pass
+ header.from=northwind-analytics.example
+Content-Type: multipart/alternative;
+ boundary="===============9103675641041959144=="
+
+--===============9103675641041959144==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hello,
+
+Your account used 1,204 API calls in January. No action is needed.
+
+View the full breakdown: https://northwind-analytics.example/usage/january
+
+-- Northwind Analytics
+
+--===============9103675641041959144==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><head><title>Your January usage summary</title></head>
+<body style=3D"font-family:sans-serif;color:#222">
+<h1>January usage</h1>
+<p>Hello,</p>
+<p>Your account used <b>1,204</b> API calls in January. No action is needed.<=
+/p>
+<p><a href=3D"https://northwind-analytics.example/usage/january">View the ful=
+l breakdown</a></p>
+<img src=3D"https://northwind-analytics.example/assets/logo.png" width=3D"140=
+" height=3D"48" alt=3D"Northwind Analytics">
+<p>&copy; 2026 Northwind Analytics &middot; <a href=3D"https://northwind-anal=
+ytics.example/legal/privacy">Privacy</a></p>
+</body></html>
+
+--===============9103675641041959144==--

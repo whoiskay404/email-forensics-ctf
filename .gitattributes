@@ -1,0 +1,20 @@
+# Normalise line endings in the repository so a checkout on Linux, macOS, and
+# Windows produces identical bytes and diffs stay clean.
+* text=auto eol=lf
+
+# Explicit for the languages in use.
+*.py   text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.json text eol=lf
+
+# Test fixtures must stay byte-identical everywhere. RFC 5322 messages use CRLF
+# and the analysers count bytes, so Git must not rewrite a single one.
+*.eml -text
+
+# Binary attachment fixtures are generated, but keep them safe if ever added.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.exe binary
+*.zip binary
