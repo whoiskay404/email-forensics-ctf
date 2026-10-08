@@ -494,4 +494,4 @@ phishforensics/
 
 ---
 
-"Optimised for CTF forensics, built to be smart and make no mistakes."
+"Optimised for CTF forensics"
