@@ -228,28 +228,6 @@ check("--max-evidence shortens the report",
 check("--max-evidence output is marked as truncated",
       "truncated in terminal" in capped_cli)
 
-print("== --flags-only prints just the flags ==")
-flag_out, flag_err, flag_code = _run_cli("--flags-only",
-                                         str(SAMPLES / "malicious.eml"))
-listed = [line for line in flag_out.splitlines() if line.strip()]
-check("--flags-only lists each flag once",
-      sorted(listed) == ["flag{BASE64_BODY_5e2a}", "flag{HTML_HIDDEN_NOTE_3b81}",
-                         "flag{PDF_APPENDED_AFTER_EOF_551a}",
-                         "flag{PDF_META_TITLE_b21c}", "flag{PE_SAMPLE_9d41}"],
-      str(sorted(listed)))
-check("--flags-only is not fooled by json escapes",
-      not any(flag.startswith("u0") or " " in flag for flag in listed),
-      str(listed))
-check("--flags-only output is nothing but flags",
-      all(FLAG_PATTERN.fullmatch(line) for line in listed), str(listed))
-check("--flags-only does not report a verdict", flag_code == 0, flag_code)
-benign_flags, _b_err, _b_code = _run_cli("--flags-only",
-                                        str(SAMPLES / "benign.eml"))
-check("benign sample yields no flags", benign_flags.strip() == "",
-      repr(benign_flags[:40]))
-check("--flags-only keeps a load failure fatal",
-      _run_cli("--flags-only", str(SAMPLES / "nope.eml"))[2] == 2)
-
 # ---------------------------------------------------------------------------
 print("== loading is idempotent ==")
 first = load_file(str(SAMPLES / "malicious.eml"))[0]

@@ -10,7 +10,7 @@ enable_utf8_console()
 from phishforensics.modules.net_util import (
     registrable_domain, split_host, to_ascii_host, from_ascii_host, find_homoglyphs,
     skeleton, typosquat_candidates, parse_address, detect_address_obfuscation,
-    is_private_ip, is_ip,
+    is_private_ip, is_ip, is_known_legitimate_domain,
 )
 
 CASES = [
@@ -61,6 +61,18 @@ for host in ("paypa1.com", "paypal-secure.co", "micros0ft-login.net",
              "amazonn.com", "g00gle.com", "faceboolk.com", "legit.example.org"):
     hits = typosquat_candidates(host)
     print(f"{host}: {[(h['brand'], h['distance'], h['relation']) for h in hits[:3]]}")
+
+print("\n== known-legitimate domains are not lookalikes ==")
+# A sub-label on a brand's real domain is normal; only the real domain owner is
+# exempt, so an attacker domain that merely contains the brand name is not.
+check("teams.microsoft.com is legitimate",
+      is_known_legitimate_domain("teams.microsoft.com"), True)
+check("login.paypal.com is legitimate",
+      is_known_legitimate_domain("login.paypal.com"), True)
+check("microsoft.com.evil.test is not legitimate",
+      is_known_legitimate_domain("microsoft.com.evil.test"), False)
+check("paypa1-secure-login.test is not legitimate",
+      is_known_legitimate_domain("paypa1-secure-login.test"), False)
 
 print("\n== addresses ==")
 for raw in ("Microsoft Support <support@micros0ft-verify.tk>",

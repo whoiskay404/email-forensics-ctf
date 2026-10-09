@@ -21,6 +21,8 @@ SUITES = (
     "test_urls.py",
     "test_attachments.py",
     "test_html_analysis.py",
+    "test_guidance.py",
+    "test_html_report.py",
     "test_end_to_end.py",
 )
 

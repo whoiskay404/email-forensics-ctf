@@ -16,7 +16,8 @@ from ..model import Category, Finding, Message, Severity
 from ..util import decode_mime_words
 from .net_util import (
     detect_address_obfuscation, deobfuscate_domain, find_homoglyphs, from_ascii_host,
-    parse_address, registrable_domain, skeleton, to_ascii_host, typosquat_candidates,
+    is_known_legitimate_domain, parse_address, registrable_domain, skeleton,
+    to_ascii_host, typosquat_candidates,
 )
 
 # Local parts that should never appear in a legitimate From header.
@@ -107,7 +108,8 @@ def analyse_addresses(message: Message) -> None:
                     evidence=f"From={from_domain} Reply-To={domain} "
                              f"(registrable {from_reg} vs {registrable_domain(domain)})",
                     location="Reply-To", tags=["reply-to-redirect"]))
-                for hit in typosquat_candidates(domain)[:2]:
+                for hit in ([] if is_known_legitimate_domain(domain)
+                            else typosquat_candidates(domain)[:2]):
                     message.add_finding(Finding(
                         Severity.HIGH, Category.ADDRESSES,
                         f"Reply-To domain imitates {hit['brand']}",
@@ -220,8 +222,11 @@ def _inspect_one(message: Message, header: str, parsed: dict[str, str],
                 "the actual destination differ.",
                 evidence=parsed["address"], location=header))
 
-        # Brand impersonation
-        for hit in typosquat_candidates(domain)[:3]:
+        # Brand impersonation. A sub-label on a genuinely owned brand domain is
+        # normal and must not read as impersonation of another brand.
+        typo_hits = ([] if is_known_legitimate_domain(domain)
+                     else typosquat_candidates(domain)[:3])
+        for hit in typo_hits:
             if hit["brand"] in domain.lower():
                 continue
             message.add_finding(Finding(

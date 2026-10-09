@@ -9,7 +9,7 @@ are almost always the parts a client hides:
 * obfuscated ``javascript:``/``data:`` payloads assembled at runtime;
 * tiny remote images that confirm the message was opened;
 * text hidden behind encodings (base64, hex, rot13, Morse, reversed), which is
-  where CTF flags usually sit.
+  where concealed payloads and hidden markers are usually placed.
 
 Every finding carries the evidence that triggered it, because "something looks
 hidden" is not a useful conclusion on its own.

@@ -14,12 +14,12 @@ Exit codes are meaningful so the tool can be driven from a script:
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
-from typing import Any, Iterable
 
-from .analyzer import AnalysisOptions, AnalysisResult, analyse_paths, analyse_stdin
+from . import __version__
+from .analyzer import AnalysisOptions, analyse_paths, analyse_stdin
+from .html_report import ReportMeta, render_report
 from .model import Severity
 from .report import render_results, to_json
 from .util import enable_utf8_console
@@ -27,36 +27,6 @@ from .util import enable_utf8_console
 EXIT_OK = 0
 EXIT_FLAGGED = 1
 EXIT_ERROR = 2
-
-# Matches a token such as "flag{...}". Restricting the body to token characters
-# is what stops a hexdump column from being reported as a flag.
-_FLAG_TOKEN_RE = re.compile(r"[A-Za-z0-9_]{2,20}\{[A-Za-z0-9_\-]{1,80}\}")
-
-
-def _walk_strings(value: Any) -> Iterable[str]:
-    """Yield every string inside a nested structure, decoded."""
-    if isinstance(value, dict):
-        for item in value.values():
-            yield from _walk_strings(item)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            yield from _walk_strings(item)
-    elif isinstance(value, str):
-        yield value
-
-
-def extract_flags(results: list[AnalysisResult]) -> list[str]:
-    """Return the distinct flag-shaped strings, in first-seen order.
-
-    This walks the serialised result rather than the raw JSON text so that
-    "\\u0000flag{x}" cannot be reported as the flag "u0000flag{x}".
-    """
-    seen: dict[str, None] = {}
-    for result in results:
-        for text in _walk_strings(result.to_dict()):
-            for match in _FLAG_TOKEN_RE.findall(text):
-                seen.setdefault(match, None)
-    return list(seen)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -67,9 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "examples:\n"
             "  python -m phishforensics mail.eml\n"
+            "  python -m phishforensics mail.eml --html report.html --case INC-42\n"
             "  python -m phishforensics mail.eml --json out.json --quiet\n"
             "  python -m phishforensics inbox/ --expand --body\n"
-            "  python -m phishforensics mail.eml --flags-only\n"
             "  type mail.eml | python -m phishforensics -\n"
         ),
     )
@@ -77,6 +47,19 @@ def build_parser() -> argparse.ArgumentParser:
                         help="files or directories to analyse; '-' or empty reads stdin")
     parser.add_argument("-j", "--json", metavar="FILE",
                         help="write the full analysis as JSON to FILE ('-' for stdout)")
+    parser.add_argument("--html", metavar="FILE",
+                        help="write a self-contained HTML report to FILE "
+                             "('-' for stdout); plain-language, executive-ready")
+    parser.add_argument("--report-title", default="Email Security Analysis Report",
+                        metavar="TEXT", help="title shown on the HTML report")
+    parser.add_argument("--analyst", default="", metavar="NAME",
+                        help="analyst name recorded on the HTML report")
+    parser.add_argument("--case", default="", metavar="ID",
+                        help="case or ticket reference recorded on the HTML report")
+    parser.add_argument("--classification", default="", metavar="TEXT",
+                        help="classification banner, e.g. CONFIDENTIAL")
+    parser.add_argument("--organization", default="", metavar="TEXT",
+                        help="organisation the report is prepared for")
     parser.add_argument("--expand", action="store_true",
                         help="resolve shorteners and redirect chains over the network "
                              "(this sends outbound requests; off by default)")
@@ -95,14 +78,11 @@ def build_parser() -> argparse.ArgumentParser:
                              "report; JSON output is never truncated (default: 400)")
     parser.add_argument("--quiet", "-q", action="store_true",
                         help="suppress the terminal report (useful with --json)")
-    parser.add_argument("--flags-only", action="store_true",
-                        help="print only the distinct flag-shaped strings found, "
-                             "one per line, decoded from the raw analysis; "
-                             "implies --quiet and does not touch the exit code")
     parser.add_argument("--fail-on", choices=[s.name.lower() for s in Severity],
                         default="high",
                         help="lowest severity that sets exit code 1 (default: high)")
-    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
+    parser.add_argument("--version", action="version",
+                        version=f"%(prog)s {__version__}")
     return parser
 
 
@@ -138,16 +118,17 @@ def main(argv: list[str] | None = None) -> int:
     stage_errors = [error for r in results for error in r.errors
                     if error not in load_errors]
 
-    if args.flags_only:
-        for flag in extract_flags(results):
-            print(flag)
-        # A load failure is still a failure, but finding a flag is not a verdict.
-        return EXIT_ERROR if load_errors else EXIT_OK
+    if args.json == "-" and args.html == "-":
+        print("--json - and --html - both claim stdout; choose a file for one.",
+              file=sys.stderr)
+        return EXIT_ERROR
 
-    # Writing JSON to stdout only makes sense if nothing else claims stdout,
-    # otherwise a pipe into jq or a file gets the Rich table prepended.
+    # Writing a machine-readable format to stdout only makes sense if nothing
+    # else claims stdout, otherwise a pipe into jq or a file gets the Rich table
+    # prepended.
     json_to_stdout = args.json == "-"
-    if not args.quiet and not json_to_stdout:
+    html_to_stdout = args.html == "-"
+    if not args.quiet and not json_to_stdout and not html_to_stdout:
         print(render_results(results, width=args.width, show_body=args.body,
                              max_evidence=args.max_evidence))
 
@@ -164,6 +145,22 @@ def main(argv: list[str] | None = None) -> int:
             print(payload)
         else:
             Path(args.json).write_text(payload, encoding="utf-8")
+
+    if args.html:
+        meta = ReportMeta(
+            title=args.report_title,
+            analyst=args.analyst,
+            case_id=args.case,
+            classification=args.classification,
+            organization=args.organization,
+            command=" ".join(["python -m phishforensics", *args.paths]),
+            expand=args.expand,
+        )
+        document = render_report(results, meta)
+        if args.html == "-":
+            print(document)
+        else:
+            Path(args.html).write_text(document, encoding="utf-8")
 
     threshold = _threshold(args.fail_on)
     flagged = any(r.message.severity >= threshold for r in results)

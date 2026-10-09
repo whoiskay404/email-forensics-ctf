@@ -38,7 +38,7 @@ class Severity(IntEnum):
 
 
 # Category identifiers. Kept as plain strings so JSON output stays readable and
-# so a CTF scorer can grep for a category without importing this module.
+# a downstream consumer can grep for a category without importing this module.
 class Category:
     HEADERS = "headers"
     AUTH = "authentication"
@@ -54,8 +54,8 @@ class Category:
 class Finding:
     """One piece of evidence, with enough context to judge it yourself.
 
-    ``detail`` should explain *why* it matters, not merely what was seen. A CTF
-    grader -- or a tired analyst at 2am -- should not have to re-derive intent.
+    ``detail`` should explain *why* it matters, not merely what was seen. A tired
+    analyst at 2am should not have to re-derive intent from raw bytes.
     """
 
     severity: Severity
@@ -66,6 +66,11 @@ class Finding:
     location: str = ""
     mitre: str = ""
     tags: list[str] = field(default_factory=list)
+    # Plain-language fields filled in by the guidance layer. ``detail`` is written
+    # for an analyst; ``why``/``action`` are written for a busy executive who has
+    # to decide what to do about it without parsing technical jargon.
+    why: str = ""
+    action: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

@@ -10,7 +10,7 @@ the actual magic bytes, and a mismatch is reported as evidence in its own right.
 **Read the metadata, because it lies quietly.** Author, creator, producer and
 creation timestamps survive copy-paste and are often the only honest signal in
 a forged document. For images, EXIF GPS coordinates and the *appended data after
-the image end marker* are where CTF flags hide.
+the image end marker* are where hidden payloads hide.
 """
 
 from __future__ import annotations
@@ -597,8 +597,8 @@ def _analyse_pe(data: bytes, att: Attachment, message: Message, finding) -> dict
                          f"{hexdump(data, overlay_offset, 96)}\n"
                          f"as text: {out['overlay_preview']}",
                 tags=["appended-data"])
-        # An overlay is exactly where a CTF flag gets parked, and a preview in
-        # the metadata is not the same as telling the reader it is there.
+        # An overlay is exactly where appended content gets parked, and a
+        # preview in the metadata is not the same as telling the reader.
         overlay_text = out["overlay_preview"]
         overlay_flag = FLAG_RE.search(overlay_text) or CTF_FLAG_RE.search(overlay_text)
         if overlay_flag:

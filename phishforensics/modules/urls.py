@@ -23,8 +23,9 @@ from urllib.parse import parse_qsl, quote, unquote, urljoin, urlsplit, urlunspli
 from ..model import Category, Finding, Message, Severity
 from ..util import one_line, truncate
 from .net_util import (
-    SHORTENERS, find_homoglyphs, from_ascii_host, is_ip, registrable_domain,
-    safe_url_host, split_host, to_ascii_host, typosquat_candidates,
+    SHORTENERS, find_homoglyphs, from_ascii_host, is_ip,
+    is_known_legitimate_domain, registrable_domain, safe_url_host, split_host,
+    to_ascii_host, typosquat_candidates,
 )
 
 # Characters that commonly terminate a URL in running prose.
@@ -42,7 +43,7 @@ _REDIRECT_PARAMS = {
 
 _URL_SCHEMES = r"(?:https?|ftps?|sftp|ws|wss|gopher|nntp|telnet|ldap|file|data|javascript|vbscript|mailto|tel|callto|news|feed|webcal|skype|whatsapp|magnet|bitcoin|ipfs)"
 
-# TLDs seen in the wild, including CTF-only ones. Anything else falls through
+# TLDs seen in the wild, including less common ones. Anything else falls through
 # to the low-confidence generic pattern below rather than being missed.
 _KNOWN_TLDS = (
     r"com|net|org|edu|gov|mil|int|io|co|info|biz|xyz|top|site|online|shop|store|"
@@ -51,7 +52,7 @@ _KNOWN_TLDS = (
     r"eu|asia|pro|name|mobi|cat|tel|travel|jobs|aero|coop|museum|club|win|men|"
     r"rest|quest|cyou|sbs|cfd|fit|icu|buzz|monster|beauty|hair|lips|makeup|"
     r"lol|stream|download|racing|review|accountant|loan|zip|mov|kim|gay|"
-    # reserved / test / internal names, standard in CTF fixtures
+    # reserved / test / internal names, common in lab and fixture domains
     r"test|local|localhost|example|invalid|home|lan|intranet|corp|internal|localdomain")
 
 # Characters that terminate a URL when it appears inline in prose.
@@ -681,8 +682,13 @@ def analyse_urls(message: Message, records: list[URLRecord],
                     evidence=label, location=record.source, tags=["idn"]))
 
             typo_hits = typosquat_candidates(record.host)
+            # A sub-label on a genuinely owned brand domain (teams.microsoft.com)
+            # is normal and must not read as impersonation of another brand.
+            legit_domain = is_known_legitimate_domain(record.registrable)
             for hit in typo_hits[:3]:
                 if hit["brand"] in record.registrable:
+                    continue
+                if legit_domain:
                     continue
                 message.add_finding(Finding(
                     Severity.HIGH, Category.URLS,
@@ -695,7 +701,7 @@ def analyse_urls(message: Message, records: list[URLRecord],
             # that resembles that brand. Cross-domain is only interesting when
             # the claimed brand and the actual host have a visible relationship,
             # otherwise every newsletter would trip it.
-            if from_reg and record.registrable != from_reg:
+            if from_reg and record.registrable != from_reg and not legit_domain:
                 claimed = set()
                 for hit in typo_hits:
                     claimed.add(str(hit["brand"]))

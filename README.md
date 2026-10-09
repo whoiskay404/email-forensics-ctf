@@ -1,16 +1,21 @@
 # phishforensics
 
-Forensic analysis of phishing email, built for CTF challenges.
+Forensic analysis of phishing email for incident response and SOC triage.
 
 It reads `.eml`, `.msg`, mbox files, directories, or stdin, then reports what is
-actually suspicious — with the evidence attached to every claim. The goal is
-narrow on purpose: recover the hidden thing (usually a flag) and show your work.
+actually suspicious — with the evidence attached to every claim. Every finding
+carries a severity, the raw evidence, its location in the message, and a
+plain-language **why this matters** and **what to do about it**, so the same
+output serves an analyst and an executive.
+
+Two report formats leave the tool: a Rich terminal report and a **self-contained
+HTML report** with an executive summary, detailed findings, an IOC table and a
+methodology appendix. Embedded markers and hidden payloads are surfaced as part
+of the attachment and body analysis, each with its evidence and location.
 
 ```
-$ python -m phishforensics mail.eml --flags-only
-flag{PDF_META_TITLE_b21c}
-flag{HTML_HIDDEN_NOTE_3b81}
-flag{PE_SAMPLE_9d41}
+$ python -m phishforensics mail.eml --html report.html --case INC-42
+$ python -m phishforensics mail.eml --json report.json --quiet
 ```
 
 ---
@@ -22,9 +27,10 @@ flag{PE_SAMPLE_9d41}
 - [Usage](#usage)
   - [Input](#input)
   - [Output](#output)
+  - [HTML report](#html-report)
   - [Options](#options)
   - [Exit codes](#exit-codes)
-- [Finding flags](#finding-flags)
+- [Why findings matter](#why-findings-matter)
 - [What it checks](#what-it-checks)
 - [Scripting](#scripting)
 - [Testing](#testing)
@@ -44,10 +50,15 @@ flag{PE_SAMPLE_9d41}
 Clone or copy the project, then install the dependencies:
 
 ```bash
-git clone https://github.com/whois kay404/email-forensics.git
+git clone https://github.com/whoiskay404/email-forensics.git
 cd email-forensics
 python -m pip install -r requirements.txt
 ```
+
+> Earlier versions of `requirements.txt` prefixed each package with `- `, which
+> pip treats as a requirements-file option and silently skips — so a "successful"
+> install installed nothing. If you have an old copy, update it; a correct install
+> reports `Successfully installed ...`.
 
 Verify the install:
 
@@ -136,6 +147,7 @@ Directory walks skip dotfiles and `.pyc` / `.txt`, so pointing the tool at a
 whole challenge folder is safe. Files that fail to parse are skipped with a
 recorded error rather than aborting the run.
 
+```bash
 # Several at once (one summary table, then a report each)
 python -m phishforensics a.eml b.eml ./inbox/
 
@@ -194,12 +206,49 @@ python -m phishforensics mail.eml --json -              # to stdout
 JSON is never truncated. Long hexdumps and string dumps are preserved in full so
 nothing is lost to a display limit.
 
+### HTML report
+
+`--html` writes a single self-contained HTML document — no CDN, no external
+requests, safe to open in an air-gapped SOC or attach to a ticket. It is written
+for two readers at once:
+
+```bash
+python -m phishforensics mail.eml --html report.html \
+  --case INC-2026-042 --analyst "A. Analyst" \
+  --organization "Acme Corp" --classification CONFIDENTIAL
+```
+
+The report contains:
+
+- **Executive summary** — verdict, risk score out of 100, and three panels:
+  *what we found*, *why it matters* (business impact in plain language) and
+  *recommended actions*.
+- **Key figures** — counts by severity plus links, domains and attachments.
+- **Per-message analysis** — identity, an authentication table that explains
+  SPF/DKIM/DMARC in one line each, and every finding grouped by category.
+- **Findings** — each is a card with a severity chip, a plain-English
+  *why this matters* callout, a *recommended action*, its location, tags, an
+  optional MITRE ATT&CK link, and collapsible raw evidence.
+- **Indicators of compromise** — URLs, domains, IP addresses, email addresses
+  and file hashes, each with a copy button, plus the SHA-256 of each analysed
+  input file for chain of custody.
+- **Method, severity legend, limitations and glossary** — so a non-technical
+  reader can interpret the report without a briefing.
+
+Use `--html -` to write the document to stdout. A **severity filter**, **expand
+all evidence** and a **print/PDF** button are built in.
+
 ### Options
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `-j`, `--json FILE` | off | Write full JSON to `FILE`; `-` means stdout |
-| `--flags-only` | off | Print only recovered flag strings, one per line |
+| `--html FILE` | off | Write the self-contained HTML report to `FILE`; `-` means stdout |
+| `--report-title TEXT` | `Email Security Analysis Report` | Title shown on the HTML report |
+| `--analyst NAME` | empty | Analyst recorded on the HTML report |
+| `--case ID` | empty | Case/ticket reference recorded on the HTML report |
+| `--classification TEXT` | empty | Classification banner (e.g. `CONFIDENTIAL`) |
+| `--organization TEXT` | empty | Organisation the report is prepared for |
 | `-q`, `--quiet` | off | Suppress the terminal report |
 | `--body` | off | Include the plain-text body in the report |
 | `--width N` | `110` | Report width in columns |
@@ -213,8 +262,8 @@ nothing is lost to a display limit.
 `--fail-on` accepts `info`, `low`, `medium`, `high`, `critical`.
 
 `--expand` is the only option that causes outbound traffic, and it is off unless
-you ask for it. In a CTF you usually want it when a URL is a shortener or a
-redirect chain hides the real host.
+you ask for it. Enable it when a URL shortener or redirect chain hides the real
+destination behind a link in the message.
 
 ### Exit codes
 
@@ -228,49 +277,28 @@ redirect chain hides the real host.
 python -m phishforensics mail.eml --quiet --fail-on medium || echo "suspicious"
 ```
 
-`--flags-only` exits `0` even when flags are found, because recovering a flag is
-not a verdict. It returns `2` only if loading failed.
-
 ---
 
-## Finding flags
+## Why findings matter
 
-The fastest path in a CTF:
+Every finding is enriched with two plain-language fields before it reaches any
+report:
 
-```bash
-python -m phishforensics mail.eml --flags-only
-```
+| Field | Audience | Example |
+| --- | --- | --- |
+| `detail` | analyst | what was observed, technically |
+| `why` | executive | *"Windows hides everything except the last extension, so staff see 'Invoice.docx' while the file actually runs as a program."* |
+| `action` | whoever responds | *"Block the file at the mail gateway, quarantine the message, and search for other mail from this sender."* |
 
-It prints each distinct flag-shaped string once, in the order first seen, with
-nothing else in the output — safe to pipe:
+Both `why` and `action` appear in the JSON, the terminal report and the HTML
+report. Explanations are keyed by the finding's tags — a stable contract — so a
+finding can never reach a report without them, and refining a module's wording
+never loses its explanation. The enrichment step only adds prose: it cannot add
+or remove findings, so it can never change a verdict.
 
-```bash
-python -m phishforensics ./inbox/ --flags-only | sort -u
-```
-
-To see *where* each flag was hiding, use the normal report or the JSON. Flags
-appear in the `evidence` of the finding that recovered them, plus the `location`
-saying which attachment or HTML element contained it.
-
-Prefer this over grepping the raw JSON, because a JSON escape such as `\u0000`
-directly in front of a flag will otherwise match as a bogus prefix. This form
-needs [`jq`](https://jqlang.github.io/jq/); if you would rather not install it,
-use `--flags-only`, which does the same job with no external tool:
-
-```bash
-# needs jq
-python -m phishforensics mail.eml --json - \
-  | jq -r '.. | strings' \
-  | grep -oE '[A-Za-z0-9_]{2,20}\{[A-Za-z0-9_-]{1,80}\}' | sort -u
-
-# no jq needed
-python -m phishforensics mail.eml --flags-only
-```
-
-The bundled sample hides five flags in five different places, and all five are
-recovered: HTML in a `display:none` element, Base64 in the mail body, PDF
-document metadata, data appended after the last `%%EOF`, and data in a PE
-overlay after the final section.
+The HTML report also builds a case-level narrative from the same data: an
+overall verdict, a risk score, the business impact of the combined findings, and
+a prioritised action list.
 
 ---
 
@@ -287,7 +315,10 @@ trust the first one.
 
 **Addresses.** `From` / `Sender` / `Reply-To` / `Return-Path` comparison,
 lookalike domains, IDN and punycode homographs, display-name spoofing, and
-near-miss typosquats of the real brand.
+near-miss typosquats of the real brand. Lookalike checks are suppressed on a
+small curated allowlist of registrable domains genuinely owned by the brands
+they resemble, so `teams.microsoft.com` is not read as an imitation of `steam`
+while `microsoft.com.evil.test` still is.
 
 **URLs.** Extraction and normalisation, `<base href>` resolution, anchor-versus-
 href mismatch, IDN hosts, raw-IP hosts, suspicious ports, known shorteners,
@@ -310,7 +341,7 @@ forensics:
 | PDF | Metadata, JavaScript, launch actions, embedded files, data after `%%EOF` |
 | Images | EXIF (GPS, camera, software), dimensions, data appended after the image end marker |
 | Archives | Nested archives, extension mismatches, password protection, executable members |
-| Text | Flags, encoded blobs, credential and command strings |
+| Text | Embedded markers, encoded blobs, credential and command strings |
 
 Findings carry a severity, a category, a human-readable explanation, the raw
 evidence, the location inside the message, and tags for filtering. Many also
@@ -341,6 +372,8 @@ for finding in data["findings"]:
     if finding["severity"] in ("HIGH", "CRITICAL"):
         print(f"[{finding['severity']}] {finding['title']}")
         print(f"  where: {finding['location']}")
+        print(f"  why:   {finding.get('why', '')}")
+        print(f"  do:    {finding.get('action', '')}")
         for technique in filter(None, [finding.get("mitre")]):
             print(f"  ATT&CK: {technique}")
 ```
@@ -354,6 +387,11 @@ Top-level JSON keys: `source_path`, `source_format`, `subject`, `sender`,
 `from_addresses`, `reply_to`, `return_path`, `date`, `message_id`, `severity`,
 `severity_label`, `score`, `findings`, `auth`, `sections`, `attachments`,
 `errors`.
+
+Each finding carries `why` and `action` alongside `detail`, `evidence`,
+`location`, `mitre` and `tags`. `sections` includes an `executive` brief
+(verdict, risk score, impact, actions), an `iocs` bundle (URLs, domains, IPs,
+addresses, file hashes, source SHA-256) and the `overview` counts.
 
 Scanning a whole mailbox for anything worth reading (needs `jq`):
 
@@ -392,14 +430,16 @@ PASS  test_net_util.py               14 checks
 PASS  test_urls.py                   32 checks
 PASS  test_attachments.py            49 checks
 PASS  test_html_analysis.py          44 checks
-PASS  test_end_to_end.py            110 checks
+PASS  test_guidance.py               31 checks
+PASS  test_html_report.py            44 checks
+PASS  test_end_to_end.py            112 checks
 
-All 5 suites passed (249 checks).
+All 7 suites passed (324 checks).
 ```
 
 Coverage includes the individual analysers plus a full pipeline test: exit codes,
 JSON-versus-terminal truncation, pure stdout when piping JSON, stdin, mbox,
-directory loading, missing files, and flag recovery.
+directory loading, missing files, and recovery of embedded payloads.
 
 Malformed input is tested rather than assumed away. Empty bodies, truncated
 Base64, undecodable RFC 2047 words, 200 KB header values, and 500-part MIME
@@ -470,11 +510,14 @@ the `errors` array.
 ```
 phishforensics/
 ├── phishforensics/
-│   ├── cli.py               argument parsing, exit codes, flag extraction
+│   ├── cli.py               argument parsing, exit codes, report routing
 │   ├── analyzer.py          stage orchestration and error isolation
 │   ├── loader.py            .eml, .msg, mbox, directory and stdin input
 │   ├── model.py             Message, Attachment, Finding, Severity, scoring
+│   ├── guidance.py          why-it-matters knowledge base + executive brief
+│   ├── iocs.py              URLs, domains, IPs, addresses, file hashes
 │   ├── report.py            terminal and JSON rendering
+│   ├── html_report.py       self-contained HTML report
 │   ├── util.py              decoding, entropy, UTF-8 console helpers
 │   └── modules/
 │       ├── headers.py       Received, SPF, DKIM, DMARC, header checks
@@ -487,6 +530,8 @@ phishforensics/
 │   ├── run_tests.py         runs every suite and prints one summary
 │   ├── make_fixtures.py     generates binary attachment fixtures
 │   ├── make_samples.py      generates the malicious and benign samples
+│   ├── test_guidance.py     explanation layer and executive brief
+│   ├── test_html_report.py  HTML validity, escaping, full-report rendering
 │   └── samples/             generated .eml files
 ├── requirements.txt
 └── README.md
@@ -494,4 +539,4 @@ phishforensics/
 
 ---
 
-"Optimised for CTF forensics"
+"Built for incident response and SOC triage, with an evidence trail you can hand to legal."

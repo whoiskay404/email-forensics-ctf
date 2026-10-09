@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from . import guidance
+from .iocs import collect_iocs
 from .loader import load_file, load_stdin
 from .model import Finding, Message, Severity
 from .modules.addresses import analyse_addresses, summarise_domain_map
@@ -130,7 +132,15 @@ def analyse_message(message: Message,
 
     if records:
         message.sections["urls"] = url_summary(records)
+
+    # The explanation layer runs last, over every finding every module produced,
+    # so it is impossible for a finding to reach a report without a plain-language
+    # "why". It never adds or removes findings, so it cannot change the verdict.
+    _stage("guidance", lambda: guidance.enrich(message), errors)
+
     message.sections["overview"] = _overview(message, records)
+    message.sections["iocs"] = collect_iocs(message)
+    message.sections["executive"] = guidance.build_executive(message, errors)
     return result
 
 

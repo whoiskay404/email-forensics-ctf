@@ -1,7 +1,7 @@
 """Domain, address and IP intelligence primitives.
 
 Everything here is deliberately offline: no network lookups, no reputation
-services. The techniques are the ones that work in an air-gapped CTF box --
+services. The techniques are the ones that work fully disconnected --
 structural comparison of names, IDNA decoding, confusable detection and
 distance-to-brand measurement.
 """
@@ -96,6 +96,33 @@ _BRAND_TARGETS = [
     "mcafee", "kaspersky", "avast", "irs", "hmrc", "govuk", "nhs", "ssa",
 ]
 
+# Registrable domains genuinely operated by the brands above. A sub-label on one
+# of these is normal (``teams.microsoft.com``, ``login.paypal.com``) and must not
+# be reported as a lookalike of an unrelated brand. Kept deliberately small and
+# curated: an over-broad allowlist is a security hole, so only domains that are
+# unambiguously owned by the brand are listed.
+_KNOWN_LEGITIMATE_DOMAINS = {
+    "microsoft.com", "office.com", "office365.com", "microsoftonline.com",
+    "live.com", "outlook.com", "sharepoint.com", "onedrive.com", "windows.com",
+    "google.com", "gmail.com", "youtube.com", "googlemail.com",
+    "paypal.com", "apple.com", "icloud.com", "amazon.com", "amazonaws.com",
+    "facebook.com", "instagram.com", "whatsapp.com", "linkedin.com",
+    "twitter.com", "x.com", "tiktok.com", "dropbox.com", "docusign.com",
+    "adobe.com", "wetransfer.com", "coinbase.com", "binance.com",
+    "metamask.io", "blockchain.com", "kraken.com", "revolut.com", "wise.com",
+    "chase.com", "wellsfargo.com", "bankofamerica.com", "citibank.com",
+    "americanexpress.com", "hsbc.com", "hsbc.co.uk", "barclays.co.uk",
+    "santander.com", "natwest.com", "lloydsbank.com", "royalbank.com",
+    "visa.com", "mastercard.com", "discover.com", "fedex.com", "ups.com",
+    "usps.com", "dhl.com", "royalmail.com", "verizon.com", "t-mobile.com",
+    "comcast.com", "xfinity.com", "spectrum.com", "steampowered.com",
+    "steamcommunity.com", "epicgames.com", "roblox.com", "discord.com",
+    "telegram.org", "signal.org", "zoom.us", "webex.com", "okta.com",
+    "authy.com", "lastpass.com", "1password.com", "bitwarden.com",
+    "norton.com", "mcafee.com", "kaspersky.com", "avast.com",
+    "irs.gov", "gov.uk", "nhs.uk",
+}
+
 # URL shorteners used to hide the true destination.
 SHORTENERS = {
     "bit.ly", "tinyurl.com", "goo.gl", "t.co", "ow.ly", "is.gd", "buff.ly",
@@ -159,6 +186,16 @@ def split_host(host: str) -> tuple[str, str, str]:
 def registrable_domain(host: str) -> str:
     """Organisational domain (``example.co.uk`` for ``mail.example.co.uk``)."""
     return split_host(host)[2]
+
+
+def is_known_legitimate_domain(host: str) -> bool:
+    """True when the host belongs to a major brand's real domain.
+
+    Used to suppress lookalike findings on sub-labels of a genuinely owned
+    domain, such as ``teams.microsoft.com`` matching ``steam``. The check is on
+    the registrable domain, so ``microsoft.com.evil.test`` is not exempt.
+    """
+    return registrable_domain(host) in _KNOWN_LEGITIMATE_DOMAINS
 
 
 def is_ip(host: str) -> bool:
@@ -412,7 +449,7 @@ def parse_address(value: str) -> dict[str, str]:
     """Split ``Display Name <local@domain>`` into its parts.
 
     Also handles group syntax (``Group: a@b, c@d;``) and the bare-address form,
-    because CTF samples frequently omit the angle brackets.
+    because real-world and test messages frequently omit the angle brackets.
     """
     raw = (value or "").strip()
     out = {"raw": raw, "display": "", "address": "", "domain": "", "local": "",

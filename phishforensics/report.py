@@ -18,6 +18,7 @@ import io
 import json
 from typing import Any
 
+from . import guidance
 from .analyzer import AnalysisResult, sorted_findings
 from .model import Category, Message, Severity
 
@@ -57,20 +58,7 @@ _CATEGORY_LABEL = {
 
 def _verdict(message: Message) -> tuple[str, str]:
     """A one-line judgement. Says what was found, not a generic score."""
-    severity = message.severity
-    critical = sum(1 for f in message.findings if f.severity == Severity.CRITICAL)
-    high = sum(1 for f in message.findings if f.severity == Severity.HIGH)
-    if severity == Severity.CRITICAL:
-        return ("MALICIOUS", "active payload or credential theft; treat as hostile")
-    if severity == Severity.HIGH:
-        return ("SUSPICIOUS", f"{high} high and {critical} critical indicator(s) present")
-    if severity == Severity.MEDIUM:
-        return ("SUSPICIOUS", "several weak signals that combine into a phishing pattern")
-    if severity == Severity.LOW:
-        return ("LOW RISK", "minor anomalies only")
-    if message.findings:
-        return ("INCONCLUSIVE", "only informational observations")
-    return ("NO INDICATORS", "nothing in this message stood out")
+    return guidance.verdict(message)
 
 
 def _result_verdict(result: AnalysisResult) -> tuple[str, str]:
@@ -79,11 +67,7 @@ def _result_verdict(result: AnalysisResult) -> tuple[str, str]:
     Without this an unreadable file is reported as "NO INDICATORS", which reads
     as a clean bill of health for a message that was never actually read.
     """
-    if any(error.startswith("load ") for error in result.errors):
-        first = next(e for e in result.errors if e.startswith("load "))
-        detail = first.split("LoadError:", 1)[-1].strip() or first
-        return ("NOT ANALYSED", f"the message could not be read: {detail}")
-    return _verdict(result.message)
+    return guidance.verdict(result.message, result.errors)
 
 
 def render_text(result: AnalysisResult, width: int = 110,
@@ -164,6 +148,10 @@ def render_text(result: AnalysisResult, width: int = 110,
                     console.print(Text("          " + finding.detail, style="white"))
                 if finding.location:
                     console.print(Text(f"          where: {finding.location}", style="dim"))
+                if finding.why:
+                    console.print(Text("          why:  " + finding.why, style="italic"))
+                if finding.action:
+                    console.print(Text("          do:   " + finding.action, style="bold"))
                 if finding.tags:
                     console.print(Text("          tags: " + ", ".join(finding.tags), style="dim"))
                 if finding.mitre:
@@ -247,6 +235,10 @@ def _render_plain(result: AnalysisResult, show_body: bool = False,
             lines.append(f"      {finding.detail}")
         if finding.location:
             lines.append(f"      where: {finding.location}")
+        if finding.why:
+            lines.append(f"      why:   {finding.why}")
+        if finding.action:
+            lines.append(f"      do:    {finding.action}")
         if finding.evidence and max_evidence:
             body = finding.evidence.strip()[:max_evidence]
             for line in body.splitlines():
